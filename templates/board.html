@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% macro fields(t=none) %}
+  <input name="title" placeholder="Title" maxlength="120" required value="{{ t.title if t }}">
+  <textarea name="description" placeholder="Description" rows="2">{{ t.description if t }}</textarea>
+  <div class="row">
+    <select name="priority">{% for k, l in priorities %}<option value="{{ k }}" {{ 'selected' if (t.priority if t else 'medium') == k }}>{{ l }}</option>{% endfor %}</select>
+    <select name="status">{% for k, l in statuses %}<option value="{{ k }}" {{ 'selected' if t and t.status == k }}>{{ l }}</option>{% endfor %}</select>
+    <input type="date" name="deadline" value="{{ t.deadline if t and t.deadline }}">
+  </div>
+{% endmacro %}
+{% block content %}
+<form class="filters" method="get">
+  <input name="q" placeholder="Search tasks…" value="{{ q }}">
+  <select name="priority"><option value="">All priorities</option>
+    {% for k, l in priorities %}<option value="{{ k }}" {{ 'selected' if priority == k }}>{{ l }}</option>{% endfor %}</select>
+  <label class="chk"><input type="checkbox" name="overdue" value="1" {{ 'checked' if overdue }}> Overdue</label>
+  <button>Filter</button> <a href="{{ url_for('board') }}">Reset</a>
+</form>
+
+<details class="card new"><summary>+ New task</summary>
+  <form method="post" action="{{ url_for('create_task') }}">{{ fields() }}<button>Add task</button></form>
+</details>
+
+<div class="board">
+{% for key, label in statuses %}
+  <section class="col">
+    <h3>{{ label }} <span class="count">{{ columns[key]|length }}</span></h3>
+    {% for t in columns[key] %}
+    <article class="card p-{{ t.priority }}">
+      <div class="row between"><strong>{{ t.title }}</strong><span class="badge {{ t.priority }}">{{ t.priority }}</span></div>
+      {% if t.description %}<p>{{ t.description }}</p>{% endif %}
+      {% if t.deadline %}<small class="{{ 'late' if t.deadline < today and t.status != 'done' }}">Due {{ t.deadline.strftime('%d %b %Y') }}</small>{% endif %}
+      <form method="post" action="{{ url_for('move_task', task_id=t.id) }}">
+        <select name="status" onchange="this.form.submit()">{% for k, l in statuses %}<option value="{{ k }}" {{ 'selected' if t.status == k }}>{{ l }}</option>{% endfor %}</select>
+      </form>
+      <details><summary>Edit</summary>
+        <form method="post" action="{{ url_for('edit_task', task_id=t.id) }}">{{ fields(t) }}<button>Save</button></form>
+        <form method="post" action="{{ url_for('delete_task', task_id=t.id) }}" onsubmit="return confirm('Delete this task?')"><button class="danger">Delete</button></form>
+      </details>
+    </article>
+    {% else %}<p class="empty">Nothing here.</p>{% endfor %}
+  </section>
+{% endfor %}
+</div>
+{% endblock %}
